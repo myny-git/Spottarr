@@ -7,6 +7,31 @@ namespace Spottarr.Tests;
 internal sealed class SpotPersistenceExtensionsTests
 {
     [Test]
+    public async Task ReplacesMoreSpotsThanSqliteAcceptsParameters()
+    {
+        using var database = await TestDatabase.Create();
+        await database.Add(TestDatabase.CreateSpot(1, NewznabCategory.Movies));
+        var spots = Enumerable
+            .Range(1, 33_000)
+            .Select(id =>
+            {
+                var spot = TestDatabase.CreateSpot(id);
+                spot.Id = id;
+                return spot;
+            })
+            .ToList();
+
+        await using var dbContext = database.CreateDbContext();
+        await dbContext.UpsertSpotNewznabCategoriesAsync(spots, replaceExisting: true, default);
+        await dbContext.UpsertFtsSpotsAsync(spots, replaceExisting: true, default);
+        await dbContext.UpsertFtsSpotsAsync(spots, replaceExisting: true, default);
+
+        var stored = await database.GetSpots();
+        await Assert.That(stored[0].NewznabCategories).IsEmpty();
+        await Assert.That(dbContext.FtsSpots.Count()).IsEqualTo(spots.Count);
+    }
+
+    [Test]
     [Arguments(false)]
     [Arguments(true)]
     public async Task AcceptsSpotsWithoutCategories(bool replaceExisting)

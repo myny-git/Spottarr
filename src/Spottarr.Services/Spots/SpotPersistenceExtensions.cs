@@ -74,7 +74,7 @@ internal static class SpotPersistenceExtensions
         {
             var spotIds = spots.Select(s => s.Id).ToHashSet();
             await dbContext
-                .SpotNewznabCategories.Where(c => spotIds.Contains(c.SpotId))
+                .SpotNewznabCategories.Where(c => EF.Parameter(spotIds).Contains(c.SpotId))
                 .ExecuteDeleteAsync(cancellationToken);
         }
 
@@ -163,7 +163,7 @@ internal static class SpotPersistenceExtensions
         {
             var spotIds = spots.Select(s => s.Id).ToHashSet();
             await dbContext
-                .FtsSpots.Where(f => spotIds.Contains(f.SpotId))
+                .FtsSpots.Where(f => EF.Parameter(spotIds).Contains(f.SpotId))
                 .ExecuteDeleteAsync(cancellationToken);
         }
 
