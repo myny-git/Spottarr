@@ -78,4 +78,27 @@ internal sealed class QueryExclusionParserTests
         var result = QueryExclusionParser.Parse(query, DatabaseProvider.Postgres);
         await Assert.That(result).IsEqualTo("keyword & other & word & !excluded");
     }
+
+    [Test]
+    [Arguments("Salt and Pepper 2020", "\"Salt\" \"Pepper\" \"2020\"")]
+    [Arguments("Salt.And.Pepper", "\"Salt\" \"Pepper\"")]
+    [Arguments("Salt & Pepper", "\"Salt\" \"Pepper\"")]
+    [Arguments("\"Salt and Pepper\"", "\"Salt\" \"Pepper\"")]
+    [Arguments("Sand Anderson", "\"Sand\" \"Anderson\"")]
+    [Arguments("Salt --and", "\"Salt\" NOT \"and\"")]
+    [Arguments("and", "\"and\"")]
+    [Arguments("and --Salt", "\"and\" NOT \"Salt\"")]
+    public async Task DoesNotRequireConjunctionSqlite(string query, string expected)
+    {
+        var result = QueryExclusionParser.Parse(query, DatabaseProvider.Sqlite);
+        await Assert.That(result).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task DoesNotRequireConjunctionPostgreSql()
+    {
+        const string query = "Salt and Pepper --sugar";
+        var result = QueryExclusionParser.Parse(query, DatabaseProvider.Postgres);
+        await Assert.That(result).IsEqualTo("Salt & Pepper & !sugar");
+    }
 }

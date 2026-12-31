@@ -19,7 +19,7 @@ internal partial class QueryExclusionParser
             var terms = excluded ? exclusions : inclusions;
 
             foreach (Match match in TermRegex().Matches(word))
-                terms.Add(Term(databaseProvider, match.Value, excluded));
+                terms.Add(match.Value);
         }
 
         if (inclusions.Count == 0 && exclusions.Count == 0)
@@ -28,10 +28,24 @@ internal partial class QueryExclusionParser
         if (inclusions.Count == 0)
             throw new InvalidOperationException($"Query '{query}' cannot contain only exclusions");
 
-        var termJoiner = TermJoiner(databaseProvider);
+        var requiredInclusions = inclusions.FindAll(term => !IsConjunction(term));
+        if (requiredInclusions.Count == 0)
+            requiredInclusions = inclusions;
 
-        return string.Join(termJoiner, inclusions.Concat(exclusions));
+        return string.Join(
+            TermJoiner(databaseProvider),
+            requiredInclusions
+                .Select(term => Term(databaseProvider, term, excluded: false))
+                .Concat(exclusions.Select(term => Term(databaseProvider, term, excluded: true)))
+        );
     }
+
+    /// <summary>
+    /// Radarr and Sonarr search for <c>and</c> where a title has <c>&amp;</c>, so requiring the
+    /// word would leave out the spots that are titled with the ampersand.
+    /// </summary>
+    private static bool IsConjunction(string term) =>
+        term.Equals("and", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// SQLite terms are quoted, because a bare <c>AND</c>, <c>OR</c> or <c>NOT</c> coming out of a
